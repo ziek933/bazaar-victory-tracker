@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bazaar Victory Tracker</title>
+<meta name="description" content="Free tracker for The Bazaar: log every 10-win victory, see which items you have won with, and fill your Gold and Diamond collection.">
+<meta property="og:title" content="Bazaar Victory Tracker">
+<meta property="og:description" content="Log every 10-win victory in The Bazaar and collect them all. Free, no account, saved in your browser.">
+<meta property="og:type" content="website">
+<style>
+  :root {
+    --bg: #17130f; --panel: #221c16; --panel2: #2b241c; --line: #3d3328;
+    --text: #efe6d8; --muted: #a8998a; --accent: #e0a64a;
+    --good: #6fbf73; --bad: #d9665b; --gold: #e6c04f;
+    --bronze: #c08552; --silver: #b9c2cc; --diamond: #7fd3e6; --legendary: #c78ef0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 18px 24px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; color: var(--accent); letter-spacing: .5px; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  nav { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  nav button.active { background: var(--accent); color: #1b140c; border-color: var(--accent); }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px; }
+  section { display: none; } section.active { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  .card h2 { margin: 0 0 14px; font-size: 17px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .4px; }
+  input, select, textarea { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 8px 14px; border: 1px solid var(--accent); background: var(--accent); color: #1b140c; font-weight: 600; }
+  button.ghost { background: transparent; color: var(--text); border-color: var(--line); font-weight: 500; }
+  button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+  button.small { padding: 3px 9px; font-size: 13px; }
+  .grid { display: grid; gap: 14px; }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 760px) { .g4 { grid-template-columns: 1fr 1fr; } }
+  .sug-wrap { position: relative; }
+  .sug { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--panel2); border: 1px solid var(--line);
+         border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.45); max-height: 320px; overflow-y: auto; }
+  .sug div { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; min-height: 44px; }
+  .sug div + div { border-top: 1px solid var(--line); }
+  .sug div.on, .sug div:hover { background: var(--line); }
+  .sug img.ii { width: 32px; height: 32px; }
+  .sug b { color: var(--accent); font-weight: 600; }
+  .item-entry { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+  @media (max-width: 760px) { .item-entry { grid-template-columns: 1fr 1fr; } .sug { right: calc(-100% - 8px); } }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; min-height: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 13px; }
+  .chip.new { border-color: var(--gold); }
+  .chip .x { cursor: pointer; color: var(--muted); font-weight: bold; }
+  .chip .x:hover { color: var(--bad); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .t-Bronze { background: var(--bronze); } .t-Silver { background: var(--silver); } .t-Gold { background: var(--gold); }
+  .t-Diamond { background: var(--diamond); } .t-Legendary { background: var(--legendary); } .t- { background: var(--muted); }
+  .size { font-size: 11px; color: var(--muted); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+  .hint.warn { color: var(--bad); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row.end { justify-content: flex-end; margin-top: 16px; }
+  .log-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+  .log-panel { border-color: var(--accent); }
+  .log-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .log-head h2 { margin: 0; }
+  .log-grid { display: grid; grid-template-columns: auto 170px 180px; gap: 12px; align-items: end; justify-content: start; }
+  .log-grid .full { grid-column: 1 / -1; }
+  @media (max-width: 760px) { .log-grid { grid-template-columns: 1fr 1fr; } }
+  .log-panel .hpick { gap: 6px; }
+  .log-panel .hbtn { width: 66px; padding: 4px 2px; font-size: 11px; }
+  .log-panel .hbtn img, .log-panel .hbtn .any { width: 40px; height: 40px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; cursor: pointer; user-select: none; white-space: nowrap; }
+  th.num, td.num { text-align: right; }
+  tr:hover td { background: #ffffff06; }
+  .bar { height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--fill, var(--gold)); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  @media (max-width: 760px) { .stats { grid-template-columns: 1fr 1fr; } }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .stat .v { font-size: 26px; font-weight: 700; color: var(--accent); }
+  .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .muted { color: var(--muted); } .empty { color: var(--muted); padding: 24px; text-align: center; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--good); color: #10200f; padding: 10px 18px; border-radius: 8px; font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; }
+  .filters { display: grid; grid-template-columns: 1fr 200px auto; gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 760px) { .filters { grid-template-columns: 1fr; } }
+
+  /* collection */
+  .heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .hero-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; }
+  .hero-card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .hero-card .n { font-weight: 700; }
+  .hero-card .p { font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
+  .overall { display: flex; align-items: center; gap: 16px; }
+  .overall .big { font-size: 34px; font-weight: 800; color: var(--gold); min-width: 90px; }
+  .overall .bar { height: 14px; border-radius: 7px; }
+  .group-title { margin: 22px 0 10px; font-size: 15px; color: var(--accent); display: flex; justify-content: space-between; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  .hpick { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; width: 86px; background: var(--panel2); border: 2px solid var(--line); border-radius: 10px; color: var(--muted); font-weight: 500; font-size: 12px; }
+  .hbtn:hover { border-color: #6b5a45; color: var(--text); }
+  .hbtn img, .hbtn .any { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; }
+  .hbtn .any { display: grid; place-items: center; background: var(--panel); font-size: 24px; }
+  .hbtn.on { border-color: var(--accent); background: #e0a64a26; color: var(--text); font-weight: 700; }
+  .hbtn.on img { box-shadow: 0 0 0 2px var(--accent); }
+  .ii { object-fit: contain; flex: none; }
+  .tile .ii { width: 42px; height: 42px; }
+  .chip .ii { width: 24px; height: 24px; margin: -2px 0; }
+  td .ii { width: 34px; height: 34px; vertical-align: middle; margin-right: 8px; }
+  .hp { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 6px; }
+  .hero-card .hp { width: 34px; height: 34px; }
+  .hero-card .n { display: flex; align-items: center; margin-bottom: 4px; }
+  .pick-row { margin-bottom: 14px; }
+  .home-link { display: inline-block; font-size: 13px; color: var(--muted); text-decoration: none; margin-bottom: 4px; }
+  .home-link:hover { color: var(--accent); }
+  .fan-note { text-align: center; color: var(--muted); font-size: 12px; padding: 20px 24px 28px; border-top: 1px solid var(--line); }
+  .tile { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); font-size: 14px; opacity: .55; }
+  .tile.done { opacity: 1; border-color: var(--gold); background: linear-gradient(90deg, #e6c04f22, var(--panel2)); cursor: pointer; }
+  .tile.done:hover { background: linear-gradient(90deg, #e6c04f44, var(--panel2)); }
+  .tile .check { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 900; }
+  .tile.done .check { background: var(--gold); border-color: var(--gold); color: #1b140c; }
+  .tile .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .cnt { font-size: 12px; color: var(--gold); font-weight: 700; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); font-weight: 500; }
+  .seg button.on { background: var(--accent); color: #1b140c; font-weight: 600; }
+  .seg button.on.gold { background: var(--gold); }
+  .seg button.on.diamond { background: var(--diamond); }
+  .vt { display: inline-block; padding: 1px 8px; border-radius: 4px; font-weight: 700; font-size: 12px; color: #1b140c; }
+  .vt.Gold { background: var(--gold); } .vt.Diamond { background: var(--diamond); }
+  .tile .marks { display: flex; gap: 4px; flex: none; }
+  .tile .m { font-size: 11px; font-weight: 800; min-width: 22px; text-align: center; padding: 1px 4px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+  .tile .m.g.on { background: var(--gold); border-color: var(--gold); color: #1b140c; }
+  .tile .m.d.on { background: var(--diamond); border-color: var(--diamond); color: #1b140c; }
+  .tile.hasG { opacity: 1; border-color: var(--gold); background: linear-gradient(90deg, #e6c04f22, var(--panel2)); cursor: pointer; }
+  .tile.hasD { opacity: 1; border-color: var(--diamond); background: linear-gradient(90deg, #7fd3e622, var(--panel2)); cursor: pointer; }
+  .tile.hasG.hasD { border-color: var(--diamond); background: linear-gradient(90deg, #e6c04f33, #7fd3e622 60%, var(--panel2)); box-shadow: inset 3px 0 0 var(--gold); }
+  .ov3 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  @media (max-width: 760px) { .ov3 { grid-template-columns: 1fr; } }
+  .ov3 .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+  .ov3 .big { font-size: 30px; font-weight: 800; }
+  .ov3 .sub2 { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .ov3 .bar { height: 12px; border-radius: 6px; }
+  .hb { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 6px; font-size: 12px; margin-top: 4px; }
+  .hb b { font-size: 11px; } .hb .bar { height: 6px; }
+  .c-g { color: var(--gold); } .c-d { color: var(--diamond); } .c-a { color: var(--accent); }
+  .f-g { background: var(--gold) !important; } .f-d { background: var(--diamond) !important; } .f-a { background: var(--accent) !important; }
+  .mode-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .support { display: inline-block; margin-top: 6px; font-size: 13px; color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+  .support:hover { border-color: var(--accent); }
+  .fan-note a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Bazaar Victory Tracker</h1>
+    <div class="sub">Log every 10-win victory and collect them all.</div>
+    <a class="support" href="https://ko-fi.com/KOFI_NAME" target="_blank" rel="noopener">☕ Support on Ko-fi</a>
+  </div>
+  <nav>
+    <button data-tab="collection" class="active">Collection</button>
+    <button data-tab="items">Item stats</button>
+    <button data-tab="history">History</button>
+    <button data-tab="data">Data</button>
+  </nav>
+</header>
+
+<main>
+  <!-- COLLECTION -->
+  <section id="tab-collection" class="active">
+    <div class="log-bar"><button id="openLog" type="button">+ Log victory</button></div>
+    <div class="card log-panel" id="logPanel" hidden>
+      <div class="log-head">
+        <h2 id="formTitle">Log a 10-win victory</h2>
+        <button class="ghost small" id="closeLog" type="button" title="Close (Esc)">✕</button>
+      </div>
+      <div class="log-grid">
+        <div class="full"><label>Hero</label><input type="hidden" id="hero"><div class="hpick" id="heroPick"></div></div>
+        <div><label>Victory</label><div class="seg" id="vtype"><button type="button" data-v="Gold" class="gold">Gold</button><button type="button" data-v="Diamond" class="diamond">Diamond</button></div></div>
+        <div><label>Mode</label><select id="mode"><option>Ranked</option><option>Normal</option></select></div>
+        <div><label>Date</label><input id="date" type="date"></div>
+      </div>
+      <div style="margin-top:12px">
+        <label>Final board items</label>
+        <div class="item-entry">
+          <div class="sug-wrap"><input id="itemName" placeholder="Start typing an item, press Enter to add" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-controls="itemSug" aria-expanded="false"><div class="sug" id="itemSug" role="listbox" hidden></div></div>
+          <button class="ghost" id="addItem">Add item</button>
+        </div>
+        <div class="hint" id="itemHint"></div>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="row end">
+        <button class="ghost" id="cancelEdit" style="display:none">Cancel edit</button>
+        <button id="saveRun">Save victory</button>
+      </div>
+    </div>
+    <div class="mode-row">
+      <div style="width:100%"><label>Counting wins on</label><input type="hidden" id="colWonOn"><div class="hpick" id="colWonOnPick"></div></div>
+    </div>
+    <div class="card"><div class="ov3" id="overall"></div></div>
+    <div class="heroes" id="heroCards"></div>
+    <div class="card">
+      <div class="filters">
+        <input id="colSearch" placeholder="Search items…">
+        <select id="colSize"><option value="">All sizes</option><option value="S">Small</option><option value="M">Medium</option><option value="L">Large</option></select>
+        <select id="colShow">
+          <option value="all">Show all items</option>
+          <option value="missG">Missing Gold</option>
+          <option value="missD">Missing Diamond</option>
+          <option value="hasG">Have Gold</option>
+          <option value="hasD">Have Diamond</option>
+          <option value="gNotD">Gold but not Diamond yet</option>
+        </select>
+      </div>
+      <div class="muted" style="font-size:13px">Each item shows a <b style="color:var(--gold)">G</b> and a <b style="color:var(--diamond)">D</b> badge. A filled badge means you have that kind of victory with it; the number is how many. Diamond victories also count as Gold. Click an item with a win to see those victories.</div>
+      <div id="colGroups"></div>
+    </div>
+  </section>
+
+  <!-- ITEM STATS -->
+  <section id="tab-items">
+    <div class="stats" id="summary"></div>
+    <div class="card">
+      <h2>Items in your victories</h2>
+      <div class="pick-row hpick" id="itemHeroPick"></div>
+      <div class="filters">
+        <input id="itemSearch" placeholder="Search items…">
+        <input type="hidden" id="itemHeroFilter"><div></div>
+        <div></div>
+      </div>
+      <div style="overflow-x:auto"><table id="itemTable"></table></div>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="tab-history">
+    <div class="card">
+      <h2>Victory history</h2>
+      <div class="pick-row hpick" id="histHeroPick"></div>
+      <div class="filters">
+        <input id="histSearch" placeholder="Filter by item…">
+        <input type="hidden" id="histHeroFilter">
+        <select id="histTypeFilter"><option value="">Gold &amp; Diamond</option><option>Gold</option><option>Diamond</option></select>
+      </div>
+      <div style="overflow-x:auto"><table id="histTable"></table></div>
+    </div>
+  </section>
+
+  <!-- DATA -->
+  <section id="tab-data">
+    <div class="card">
+      <h2>Backup &amp; restore</h2>
+      <p class="muted">Your victories are saved in this browser automatically. Nothing is uploaded and there is no account. Clearing your browser data deletes them, and other browsers or devices won't see them, so export a backup now and then. Import it on another device to move your victories there.</p>
+      <div class="row">
+        <button id="exportJson">Export backup (JSON)</button>
+        <button class="ghost" id="exportCsv">Export CSV</button>
+        <button class="ghost" id="importBtn" type="button">Import backup…</button>
+        <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+      </div>
+    </div>
+    <div class="card">
+      <h2>Item list</h2>
+      <p class="muted">Built-in list: <b id="dbCount"></b> items, taken from the BazaarPlanner database (April 2026), The Dragons' items from Mobalytics, and every other item in the game's own data (December 2026). Pictures are stored in the <b>bazaar-images</b> folder next to this file (item art from BazaarPlanner and Mobalytics, hero portraits from Mobalytics), so no internet is needed. Keep that folder beside the HTML file if you move it. Only items on the list can be added to a victory.</p>
+    </div>
+    <div class="card">
+      <h2>Danger zone</h2>
+      <button class="danger" id="wipe">Delete all victories</button>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<footer class="fan-note">
+  Fan-made tool, not affiliated with or endorsed by Tempo Storm or The Bazaar. Game art, names and portraits belong to their respective owners.
+  Item art via BazaarPlanner and Mobalytics; hero portraits via Mobalytics.<br>
+  Free and open source: <a href="https://github.com/ziek933/bazaar-victory-tracker" target="_blank" rel="noopener">GitHub</a> · Like it? <a href="https://ko-fi.com/KOFI_NAME" target="_blank" rel="noopener">Buy me a coffee on Ko-fi</a>
+</footer>
+
+<script>
+/* [name, hero, size S/M/L, starting tier 0-4] */
+const ITEM_DB = [["Abducted Cow","Common","M",1],["Acid Sprayer","Common","S",0],["Admiral's Badge","Common","S",4],["Aged Cask","Common","M",1,"w"],["Agility Boots","Common","S",0],["Aila's Package","Common","M",0],["Aimbot's Package","Common","L",1],["Ancient Specimen","Common","S",2],["Ande's Package","Common","L",1],["Arken's Ring","Common","S",3],["Artificial Heart","Common","M",4],["Augment Reagents","Common","S",0],["Bag of Jewels","Common","S",0],["Bananniarm L","Common","M",4,"w"],["Bananniarm R","Common","M",4,"w"],["Bananniball","Common","M",4,"w"],["Banannimaw","Common","L",4,"w"],["Banu Leaf Cloak","Common","M",3,"w"],["Bar of Gold","Common","S",0],["Bar of Soap","Common","S",0],["Barbspike Warden","Common","M",4],["Barkun's Package","Common","L",1],["Barnacle","Common","M",3,"w"],["Biomerge Arm","Common","M",2],["Bionic Arm","Common","M",1],["Blazehowl Warden","Common","M",4],["Blue Gumball","Common","S",0],["Bluenanas","Common","S",0],["Broken Shackles","Common","S",1],["Burning Glass","Common","L",3,"w"],["Busy Bee","Common","S",1],["Button Shield","Common","M",3,"w"],["Candy Mail","Common","M",0],["Championship Belt","Common","M",4,"w"],["Chimeric Egg","Common","S",0],["Chocolate Bar","Common","S",0],["Chronos' Package","Common","L",1],["Chunk of Gold","Common","S",0],["Chunk of Lead","Common","S",0],["Cinders","Common","S",0],["Citrus","Common","S",0],["Clam Shell Bracer","Common","M",3,"w"],["Claws","Common","S",0],["Clockwork Blades","Common","M",0],["Cobweb's Package","Common","S",2],["Coconut","Common","S",0],["Coconut Bolas","Common","M",3,"w"],["Colossal Claw","Common","L",3,"w"],["Colossal Popsicle","Common","L",1],["Cosmic Amulet","Common","S",1],["Cosmic Plumage","Common","M",1],["Coupon","Common","S",2,"w"],["Crash Site Ticket","Common","S",4],["Crimson Orchid","Common","S",3,"w"],["Crusher Claw","Common","M",1],["Cryosleeve","Common","M",1],["Curio's Package","Common","M",0],["Cybernetic Implants","Common","L",0],["Cyclops Eye","Common","M",0],["Dandelion Carriage","Common","M",3,"w"],["Darkstone Engine","Common","M",4],["Darkstone Focuser","Common","S",4],["Depleted Device","Common","M",4,"w"],["Disintegration Ray","Common","M",2],["Dragon Heart","Common","M",4],["Dragon Whelp","Common","S",1],["Dragon Wing","Common","M",1],["Dreampearl","Common","S",3,"w"],["Eagle Talisman","Common","S",1],["Echo Crystal","Common","S",3],["Ectoplasm","Common","S",1],["Elixir of Immortality","Common","S",4],["Epicurean Chocolate","Common","M",0],["Ethergy Conduit","Common","L",2],["Exoskeleton","Common","M",0],["Extract","Common","S",0],["Eye of the Colossus","Common","L",4],["Fairy Statue","Common","S",3,"w"],["Fang","Common","S",0],["Feather","Common","S",2],["Flamberge","Common","L",3],["Flamecoil Gem","Common","S",4],["Flex's Package","Common","M",2],["Forgotten God","Common","S",1],["Foundation Robe","Common","M",4,"w"],["Freiya's Package","Common","S",2],["Friendly Doll","Common","S",1],["Frozen Bludgeon","Common","M",0],["Galactic Translator","Common","S",3],["Gaseo's Package","Common","M",1],["Genie Lamp","Common","S",3],["Gingerbread Man","Common","S",0],["Gland","Common","S",0],["Goldie's Package","Common","S",1],["Gorgon Spore","Common","S",1,"w"],["Green Gumball","Common","S",0],["Guardian Shell","Common","M",1],["Gunpowder","Common","S",1],["Hands of Time","Common","M",1],["Harkuvian Launcher","Common","L",0],["Hef's Package","Common","S",2],["Herma's Package","Common","S",0],["Herma's Smoothie","Common","S",0,"w"],["Holo-Disguise Generator","Common","L",0],["Hot Springs","Common","L",0],["Icebreaker","Common","M",1],["Icewatch Warden","Common","M",4],["Icicle","Common","S",0],["Improvised Bludgeon","Common","M",0],["Infernal Catapult","Common","L",0,"w"],["Infernal Greatsword","Common","L",4],["Insect Wing","Common","S",0],["Javalin","Common","S",0],["Jay Jay's Package","Common","S",0],["Junkyard Catapult","Common","L",1],["Junkyard Club","Common","M",0],["Junkyard Lance","Common","L",0],["Junkyard Repairbot","Common","M",0],["Kev's Armory's Package","Common","M",0],["Kina's Package","Common","S",0],["King Bitey","Common","M",3,"w"],["Knee Brace","Common","S",0],["Knightshade's Package","Common","L",1],["Lag-bolt","Common","S",1,"w"],["Learning Crystal","Common","S",2],["Lifting Gloves","Common","S",0],["Liquid Courage","Common","S",0,"w"],["Lucky Clover","Common","S",0],["Luxe's Package","Common","S",2],["Magician's Top Hat","Common","M",3],["Magma Core","Common","S",0],["Magnifying Glass","Common","S",0],["Maitoan Altar","Common","S",4],["Maker's Mark","Common","S",0,"w"],["Makeshift Barricade","Common","M",0],["Marble Scalemail","Common","M",0],["Matchstick Wand","Common","M",3,"w"],["Med Kit","Common","S",0],["Midsworth's Package","Common","M",0],["Mittel's Package","Common","S",0],["Monstrous Marble","Common","M",3,"w"],["Moon Lily","Common","S",0],["Moon Orb","Common","S",3],["Mortal Coil","Common","M",2],["Mysterious Crystal","Common","S",0],["Mysterious Gift","Common","S",0],["Mystery Flavor","Common","S",4,"w"],["Nanobot","Common","S",1],["Nanobot Blue","Common","S",1],["Nanobot Green","Common","S",1],["Nanobot Orange","Common","S",1],["Nanobot Red","Common","S",1],["Necronomicon","Common","M",4],["Needler","Common","M",3,"w"],["Neural Toxin","Common","S",1],["Nullfrost Altar","Common","L",4],["Octopus","Common","M",4],["Old Barrel","Common","M",0],["Old Sword","Common","S",0],["Orion's Package","Common","M",0],["Paper Clip Bow","Common","M",3,"w"],["Pelt","Common","S",0],["Penthouse","Common","L",4,"w"],["Pinfeather's Package","Common","L",1],["Pip's Reroll Token","Common","S",4,"w"],["Plasma Whip","Common","S",0],["Poison Blades","Common","S",0],["Pol's Package","Common","S",2],["Portable Stove","Common","S",0,"w"],["Proboscis","Common","S",1],["Punch Punch","Common","S",0,"w"],["Pyro Gauntlet","Common","S",0],["Quixel's Package","Common","M",0],["Raffle Ticket","Common","S",0,"w"],["Red Gumball","Common","S",0],["Replicator","Common","M",2],["Reroll Token","Common","S",3,"w"],["Resonance Crystal","Common","S",0],["Rimestone Amulet","Common","S",4,"w"],["Rocket Boots","Common","M",0],["Roughtown Surprise","Common","S",0,"w"],["Rune Axe","Common","S",0],["Salamander Pup","Common","M",0],["Scovyle's Tea","Common","S",0,"w"],["Scrap","Common","S",0],["Scythe","Common","M",4],["Serafina's Package","Common","S",2],["Shadowed Cloak","Common","M",0],["Sharpening Stone","Common","S",0],["Shell Necklace","Common","S",1,"w"],["Shelter Shelby's Package","Common","S",0],["Silvia's Package","Common","S",0],["Singularity","Common","S",4],["Sitting Duck","Common","S",4,"w"],["Sizeinator","Common","M",4,"w"],["Skill Voucher","Common","S",0,"w"],["Snowflake","Common","S",3],["Soda Machine","Common","M",0,"w"],["Sonic Cannon","Common","M",0],["Soul of the District","Common","M",4],["Space Suit","Common","M",1],["Spare Change","Common","S",0],["Spark Plug","Common","S",1,"w"],["Spiked Buckler","Common","M",0],["Spirit Diffuser","Common","L",4],["Starfish","Common","S",0,"w"],["Stinger","Common","S",0],["Stress Ball","Common","S",0,"w"],["Suncrest of the Deep","Common","S",3,"w"],["Sunderer","Common","S",0],["Super Syrup","Common","M",0],["Sword of Swords","Common","M",4],["Tantius Carrier","Common","L",4],["Tatiana's Package","Common","M",1],["Teddy","Common","M",4],["Temple Expedition Ticket","Common","S",4],["Temporary Shelter","Common","L",0],["The Antiquarian's Package","Common","L",1],["The Boss","Common","M",4,"w"],["The Eclipse","Common","L",4],["The Tester's Package","Common","L",1],["Thieves Guild Medallion","Common","S",4],["Tinfoil Hat","Common","M",3],["Tiny World Ticket","Common","S",4,"w"],["Tok's Clocks' Package","Common","L",1],["Tommoo Gun","Common","S",3],["Tourist Chariot","Common","L",0],["Tracer Pistol","Common","S",4,"w"],["Tractor Beam","Common","S",1],["Trained Spider","Common","S",0],["Translation Crystal","Common","S",2],["Truffles","Common","S",0],["Upgrade Hammer","Common","S",1],["Valpak's Package","Common","L",1],["Vial of Blood","Common","S",1],["Virus","Common","S",1],["Void Disruptor","Common","M",3],["Void Ray","Common","M",2],["Void Shield","Common","M",3],["Wand","Common","S",2],["Warp Drive","Common","M",2],["Wishful Drinking","Common","S",2,"w"],["Yellow Gumball","Common","S",0],["Yetarian Cooler","Common","S",2,"w"],["Yeti Claw","Common","S",0],["Zoot Flute","Common","M",2],["3D Printer","Dooley","L",2],["Alpha Ray","Dooley","S",1],["Angry Balloon Bot","Dooley","M",2],["Antimatter Chamber","Dooley","L",2],["Arc Blaster","Dooley","S",0],["Armored Core","Dooley","M",1],["Assembly Line","Dooley","L",1,"w"],["Atomic Clock","Dooley","M",1],["Balloon Bot","Dooley","M",1],["Barbed Wire","Dooley","S",0],["Battery","Dooley","S",0],["Bellelista","Dooley","M",2],["Beta Ray","Dooley","S",1],["Bill Dozer","Dooley","L",2],["Blast Doors","Dooley","M",0],["BLK-SP1D3R","Dooley","S",1],["BLU-B33TL3","Dooley","S",1],["Bomb Squad","Dooley","S",0],["Brick Buddy","Dooley","M",0],["Bunker","Dooley","L",2],["C.O.R.A","Dooley","L",2],["C.O.R.A.","Dooley","L",1],["Capacitor","Dooley","S",0],["Chaff","Dooley","S",0],["Char Cole","Dooley","S",0],["Charging Station","Dooley","M",2],["Chemsnail","Dooley","M",1],["Chris Army Knife","Dooley","S",0],["Chronobarrier","Dooley","M",2],["Claw Arm","Dooley","M",0],["Clawrence","Dooley","M",0],["Cog","Dooley","S",0],["Combat Core","Dooley","L",2],["Companion Core","Dooley","M",1],["Cool LEDs","Dooley","S",0],["Coolant","Dooley","S",1],["Cooling Fan","Dooley","S",2],["Copper Ed","Dooley","S",0],["Crane","Dooley","L",2],["Critical Core","Dooley","M",1],["Crude Tools","Dooley","S",1],["Cryosphere","Dooley","M",2],["Crypto","Dooley","S",0],["Cybersecurity","Dooley","M",2],["Defense Matrix","Dooley","M",1],["Diana-Saur","Dooley","M",1],["Dilly","Dooley","M",1,"w"],["Dino Disguise","Dooley","M",1],["Dino Saddle","Dooley","M",3],["Dinosawer","Dooley","S",0],["DJ Circuit Breaker","Dooley","M",1],["Dooley's Scarf","Dooley","M",1],["Dooltron","Dooley","L",2],["Dooltron Mainframe","Dooley","M",2],["Duct Tape","Dooley","S",0],["Epsilon Ray","Dooley","S",1],["Fiber Optics","Dooley","S",2],["First Aiden","Dooley","S",0],["Flamethrower","Dooley","M",2],["Flint Stones","Dooley","S",0],["Focused Core","Dooley","M",1],["Force Field","Dooley","L",1],["Forklift","Dooley","L",2],["Gamma Ray","Dooley","S",1],["Gearnola Bar","Dooley","S",0],["GPU","Dooley","S",0],["GRN-W4SP","Dooley","S",0],["Hacksaw","Dooley","M",2],["Hammlet","Dooley","S",0],["Harmadillo","Dooley","M",0],["Hologram Projector","Dooley","S",2],["Hover Tech","Dooley","M",1],["Hydraulic Press","Dooley","L",1],["Ice 9000","Dooley","M",2],["Ignition Core","Dooley","M",1],["Induction Aegis","Dooley","S",0],["Isochoric Freezer","Dooley","S",1],["Keylogger","Dooley","S",1],["Kinetic Cannon","Dooley","L",2],["Laser Pistol","Dooley","S",0],["Launch Pad","Dooley","M",2],["Launcher Core","Dooley","M",1],["Lens","Dooley","S",1],["Levitation Pad","Dooley","S",0],["Lightbulb","Dooley","S",0],["Mech-Moles","Dooley","M",0],["Memory Card","Dooley","S",0],["Metronome","Dooley","S",1],["Micro Dave","Dooley","M",0],["Micro Mach","Dooley","S",0],["Miss Isles","Dooley","M",1],["Momma-Saur","Dooley","L",2],["Monitor Lizard","Dooley","M",1],["Motherboard","Dooley","M",1],["Nitro","Dooley","S",2],["Nitrogen Hammer","Dooley","M",2],["Oblivion Core","Dooley","M",4],["Omega Ray","Dooley","S",1],["Party Float","Dooley","L",2],["Pierre Conditioner","Dooley","M",2],["Plasma Grenade","Dooley","S",0],["Plasma Rifle","Dooley","M",2],["Power Drill","Dooley","M",0],["Power Sander","Dooley","S",0],["Primal Core","Dooley","M",1],["Propeller Hat","Dooley","M",1],["Pulse Rifle","Dooley","M",0],["Pylon","Dooley","L",1],["Pyrocarbon","Dooley","M",1],["Race Carl","Dooley","M",1],["Radar Module","Dooley","S",1],["Railgun","Dooley","L",2],["RAMPage Module","Dooley","S",1,"w"],["Red Button","Dooley","S",1],["RED-F1R3FLY","Dooley","S",0],["Remote Control","Dooley","S",1],["Rex Spex","Dooley","L",2],["Robotic Factory","Dooley","L",3],["Rocket Launcher","Dooley","M",0],["Sat-Comm","Dooley","M",0],["Schematics","Dooley","M",1],["Scrap Metal","Dooley","M",2],["Security Camera","Dooley","M",1],["SMG","Dooley","S",0],["Solar Farm","Dooley","L",2],["Soldering Gun","Dooley","S",0],["Tanky Anky","Dooley","L",2],["Temporal Navigator","Dooley","M",0],["Terry-Dactyl","Dooley","L",2],["Tesla Coil","Dooley","M",0],["The Core","Dooley","M",1],["Thermal Lance","Dooley","M",1],["Thrusters","Dooley","S",1],["Tinker's Package","Dooley","S",0],["Trojan","Dooley","M",2],["Trollosaur","Dooley","M",1],["Unstable Grav Well","Dooley","M",2],["Wallace","Dooley","S",0],["Walter Cooler","Dooley","S",1],["Weakpoint Detector","Dooley","M",0],["Weaponized Core","Dooley","M",1],["Welding Helmet","Dooley","M",0],["Welding Torch","Dooley","M",1],["YLW-M4NT1S","Dooley","S",1],["Z-Shield","Dooley","M",1],["Z-Sword","Dooley","M",1],["Apron","Jules","M",0],["Attachment Set","Jules","M",1],["Azakan Stew","Jules","M",1],["Baked Potato","Jules","S",0],["Banu Leaves","Jules","S",0],["Basket","Jules","M",0],["Beach Umbrella","Jules","M",2],["Birthday Cake","Jules","M",0],["Black Pepper","Jules","S",0],["Blender","Jules","M",1],["Blueberry Pie","Jules","M",0],["Boar Roast","Jules","S",0],["Bread","Jules","M",1],["Bread Knife","Jules","S",1],["Bubblegum Floor","Jules","L",2],["Burrito","Jules","M",1],["Butter","Jules","S",0],["Cake Batter","Jules","M",1],["Carving Fork","Jules","S",0],["Caviar","Jules","S",1],["Cheese Wheel","Jules","M",1],["Chef Hat","Jules","S",0],["Chocolate Coin","Jules","S",1],["Chopsticks","Jules","S",0],["Cleaver","Jules","S",0],["Coffee","Jules","S",0],["Colander","Jules","M",0],["Cookbook","Jules","M",1],["Cookie Cutters","Jules","S",0],["Cookies","Jules","S",0],["Cooking Mallet","Jules","S",0],["Cooler","Jules","M",1],["Corkscrew","Jules","S",2],["Cornucopia","Jules","M",2],["Curry","Jules","S",0],["Cutlery Forge","Jules","L",1],["Cutting Board","Jules","M",1],["Decanter","Jules","S",1],["Dishwasher","Jules","L",2],["Dragon Steak","Jules","M",2],["Dragonmelon","Jules","M",1],["Durian","Jules","M",1],["Egg Timer","Jules","S",2],["Eggs","Jules","S",0],["Excellent Vintage","Jules","M",0],["Farmer's Market","Jules","L",2],["Feast","Jules","L",2],["Fire Fly Trap","Jules","S",1,"w"],["Flaming Gelato","Jules","S",0,"w"],["Food Truck","Jules","L",2],["Fortune Cookie","Jules","S",1],["Freezer","Jules","L",2],["Fridge Art","Jules","S",1,"w"],["Froyo Cart","Jules","L",2],["Fruit Press","Jules","M",1],["Gastro's Package","Jules","M",0],["Giant Lollipop","Jules","L",1],["Giant Sub","Jules","L",2],["Gingerbread House","Jules","L",2],["Grater","Jules","S",1],["Grill","Jules","L",2],["Herb Shears","Jules","S",1],["Honeycomb","Jules","S",0],["Hot Box","Jules","M",1],["Hot Sauce","Jules","S",0],["Ice Cubes","Jules","S",1],["Ice Swan","Jules","M",1],["Ice Tongs","Jules","S",0,"w"],["Imu","Jules","M",1],["Instant Noodles","Jules","S",0],["Jambalaya","Jules","M",1],["Jumbo Wok","Jules","L",2],["Kitchen Scale","Jules","M",1],["Knife Set","Jules","M",0],["Knife Sharpener","Jules","S",0],["LauLau","Jules","S",0],["Laurel's Bouncy Ball","Jules","S",2,"w"],["Laurel's Favorite","Jules","M",1],["Laurel's Fortress","Jules","L",1],["Laurel's Package","Jules","M",0],["Luau","Jules","L",1],["Massive Cleaver","Jules","L",2],["Meat Grinder","Jules","M",1],["Meat Tenderizer","Jules","S",2],["Microwave","Jules","M",0],["Mini Fridge","Jules","M",2],["Mouse Trap","Jules","S",1],["Oven","Jules","L",3],["Oven Mitts","Jules","M",1],["Pancakes","Jules","S",0],["Pantry","Jules","L",3],["Pasta","Jules","S",0],["Pasta Maker","Jules","M",0],["Pickled Peppers","Jules","M",1],["Pizza","Jules","M",1],["Pizza Cutter","Jules","S",1],["Poke","Jules","S",1],["Prep Station","Jules","M",0],["Pumpkin","Jules","M",0],["Refrigerator","Jules","M",1],["Rice","Jules","M",0],["Rice Cooker","Jules","M",0],["Rolling Pin","Jules","M",0],["Saffron","Jules","S",2],["Salt","Jules","S",1],["Santoku","Jules","S",0],["Scorchpepper","Jules","S",0],["Seafood Cracker","Jules","S",0],["Serving Platter","Jules","M",2],["Skewer","Jules","S",0],["Skillet","Jules","M",0],["Slushee","Jules","S",1],["Sorbet","Jules","S",0],["Spatula","Jules","S",0],["Spice Rack","Jules","M",1],["Stand Mixer","Jules","M",1],["Strawberries","Jules","S",0],["Sushi Boat","Jules","L",1],["Tea Siphon","Jules","M",1],["Toaster","Jules","M",0],["Trail Mix","Jules","S",0],["Ulu Knife","Jules","S",0],["Universal Sauce","Jules","S",1],["Veggie Garden","Jules","L",2],["Whisk","Jules","S",1],["Zarlic","Jules","S",1],["Adrenaline Shot","Karnok","S",0],["Anaconda","Karnok","L",2],["Ancient Locket","Karnok","S",1],["Assault Sigil","Karnok","M",1],["Aurora Vista","Karnok","L",2],["Bagpipes","Karnok","M",0],["Bandoleer","Karnok","M",1],["Bat","Karnok","S",1],["Battle Axe","Karnok","M",0],["Bear Claws","Karnok","S",0],["Bear Mask","Karnok","M",1],["Bear Trap","Karnok","S",1],["Beast Call","Karnok","S",1],["Beast Tooth","Karnok","S",0],["Black Mamba","Karnok","S",0],["Bladed Armor","Karnok","M",0],["Boa Constrictor","Karnok","M",1],["Boar Mask","Karnok","M",1],["Burn Scar","Karnok","M",1],["Campfire","Karnok","M",1],["Caracal","Karnok","S",0,"w"],["Caustic Solvent","Karnok","S",1],["Chains","Karnok","S",0],["Double-Bladed Knife","Karnok","S",0],["Drowsdrop","Karnok","S",0],["Dryad","Karnok","M",0],["Dual Reaver","Karnok","L",1],["Eagle Sigil","Karnok","S",1],["Enervating Sigil","Karnok","M",1],["Executioner's Cleaver","Karnok","L",1],["Fairies","Karnok","S",1],["Fairy Circle","Karnok","L",2],["Firefly Lantern","Karnok","S",0],["Flame Sigil","Karnok","M",2],["Flamespitter Frog","Karnok","S",2,"w"],["Flare","Karnok","S",1],["Flying Squirrel","Karnok","S",0],["Fogshroom","Karnok","S",2],["Forest Cloak","Karnok","M",1],["Frog Hollow","Karnok","M",1],["Furs","Karnok","M",1],["Geyser","Karnok","M",1],["Ghillie Suit","Karnok","M",1],["Giant Sling","Karnok","L",1],["Great Eagle","Karnok","L",3],["Healing Draught","Karnok","S",2],["Heavy Crossbow","Karnok","M",1],["Hidden Lake","Karnok","L",1],["Honey Badger","Karnok","M",0],["Honey Jar","Karnok","S",0],["Hunter's Axe","Karnok","S",0],["Hunter's Blind","Karnok","M",1],["Hunter's Boots","Karnok","M",2],["Hunter's Journal","Karnok","S",0],["Hunter's Pack","Karnok","M",1],["Hunter's Sled","Karnok","M",1],["Hunting Hawk","Karnok","M",0],["Hunting Knife","Karnok","S",0],["Hunting Rifle","Karnok","M",1],["Hydra Tree","Karnok","M",3,"w"],["Infused Arm Wraps","Karnok","M",1],["Jerky","Karnok","S",0],["Karst","Karnok","L",1],["Leather Jacket","Karnok","M",2],["Lichen","Karnok","S",1],["Lifting Stones","Karnok","M",0],["Log Trap","Karnok","M",2],["Lost Blade","Karnok","M",1],["Machete","Karnok","S",1],["Meat","Karnok","S",0],["Messenger Sparrow","Karnok","S",1],["Night Vision","Karnok","S",2],["Outlands Terror","Karnok","L",2],["Pauldrons","Karnok","M",1],["Pocket Knife","Karnok","S",0],["Resistance Bands","Karnok","S",1],["River Otter","Karnok","S",0,"w"],["Rope","Karnok","S",0],["Runed Amulet","Karnok","S",0],["Runed Bracelet","Karnok","S",0],["Runic Claymore","Karnok","L",2],["Sawpike","Karnok","M",1],["Security Blanket","Karnok","S",0],["Shotgun","Karnok","M",1],["Signal Fire","Karnok","M",1],["Silver Stake","Karnok","S",0],["Snow Wisp","Karnok","S",1],["Snowshoes","Karnok","S",1],["Spear","Karnok","M",0],["Spiked Collar","Karnok","S",1],["Spiked Wraps","Karnok","S",0],["Steel Bramble","Karnok","S",1],["Stretch Pants","Karnok","M",0],["Tent","Karnok","M",1],["Tinderbox","Karnok","S",0],["Torch","Karnok","S",0],["Toxic Sigil","Karnok","M",2,"w"],["Trail Markers","Karnok","S",2],["Tranquil Sigil","Karnok","M",1],["Tranquilizer Dart","Karnok","S",1],["Trapping Pit","Karnok","M",2],["Trapvine","Karnok","L",2],["Tree Club","Karnok","L",2],["Tri-Net","Karnok","M",0],["Unibou","Karnok","M",0],["Utility Belt","Karnok","M",1],["Vengeful Sigil","Karnok","M",1],["Warding Glyphs","Karnok","S",0],["Warpaint","Karnok","S",1],["Waterskin","Karnok","S",0],["Waystones","Karnok","M",0],["Wild Bear","Karnok","M",2],["Wild Boar","Karnok","M",1],["Wildroot Amulet","Karnok","S",0],["Wing Sigil","Karnok","M",1],["Wolf","Karnok","M",1],["Wolf Mask","Karnok","M",1],["Wolverine","Karnok","M",1],["Worry Wart","Karnok","M",0],["Wrist Blade","Karnok","M",0],["Wrist Crossbow","Karnok","S",0],["Yarrow Paste","Karnok","S",0],["Adrenal Converter","Mak","M",1],["Alembic","Mak","M",1],["Aludel","Mak","M",0],["Amber","Mak","S",1],["Apothecary","Mak","L",1],["Athanor","Mak","L",1],["Atmospheric Sampler","Mak","M",2],["Barbed Claws","Mak","S",0],["Basilisk Fang","Mak","S",0],["Black Ice","Mak","M",2],["Black Rose","Mak","S",0],["Blank Slate","Mak","M",0],["Boiling Flask","Mak","M",2],["Book of Secrets","Mak","M",1],["Bottled Explosion","Mak","M",2],["Bottled Lightning","Mak","S",0],["Bottled Tornado","Mak","S",1],["Broken Bottle","Mak","S",0],["Calcinator","Mak","M",0],["Candles","Mak","M",0],["Catalyst","Mak","S",0],["Cauldron","Mak","M",1],["Cellar","Mak","M",0],["Cloud Wisp","Mak","S",0],["Covetous Raven","Mak","M",0],["Crocodile Tears","Mak","S",0],["Death Caps","Mak","M",1],["Delete Bin","Mak","M",1],["Distilled Sunlight","Mak","S",2],["Dragon's Breath","Mak","M",1],["Earrings","Mak","S",1],["Eli's Package","Mak","L",1],["Emerald","Mak","S",0],["Energy Potion","Mak","S",1],["Eternal Torch","Mak","M",0],["Excavation Tools","Mak","S",1],["Fire Claw","Mak","M",2],["Fire Potion","Mak","S",0],["Fireflies","Mak","S",0],["Floor Spike","Mak","S",0],["Flying Potion","Mak","S",1],["Foul Mushroom","Mak","M",2],["Frost Potion","Mak","S",1],["Frost Totem","Mak","M",1],["Frozen Flame","Mak","L",1],["Frozen Horror","Mak","M",2],["Fungal Spores","Mak","S",0],["Goop Flail","Mak","L",1],["Gravstone","Mak","M",1],["Hemlock","Mak","S",0],["Hourglass","Mak","S",1],["Ice Claw","Mak","M",1],["Idol of Decay","Mak","M",0],["Incense","Mak","S",0],["Infinite Potion","Mak","S",1],["Infused Bracers","Mak","M",1],["Invulnerability Potion","Mak","S",1],["Ionized Lightning","Mak","S",0],["Laboratory","Mak","L",2],["Leeches","Mak","M",0],["Letter Opener","Mak","S",0],["Library","Mak","L",2],["Life Conduit","Mak","M",0],["Magic Carpet","Mak","M",0],["Magnus' Femur","Mak","L",2],["Makroscope","Mak","S",1],["Memento Mori","Mak","M",2],["Mirror","Mak","M",2],["Mortar & Pestle","Mak","M",0],["Moss","Mak","S",0],["Mothmeal","Mak","S",0],["Myrrh","Mak","S",0],["Nightshade","Mak","M",0],["Noxious Potion","Mak","S",0],["Oil Lantern","Mak","M",1],["Optical Augment","Mak","S",1],["Orly","Mak","S",0],["Ouroboros Statue","Mak","M",1],["Palanquin","Mak","L",1],["Peacewrought","Mak","M",0],["Pendulum","Mak","M",3],["Philosopher's Stone","Mak","S",0],["Plague Glaive","Mak","L",2],["Poppy Field","Mak","L",2],["Potion Distillery","Mak","L",1],["Potion Potion","Mak","M",0],["Quicksilver","Mak","S",1],["Quill and Ink","Mak","S",0],["Rainbow Potion","Mak","S",0],["Rainbow Staff","Mak","M",1],["Rapid Injection System","Mak","M",1],["Recycling Bin","Mak","M",1],["Refractor","Mak","M",0],["Regeneration Potion","Mak","S",0],["Retort","Mak","M",0],["Ritual Dagger","Mak","S",2],["Ruby","Mak","S",0],["Runic Blade","Mak","M",2],["Runic Daggers","Mak","M",1],["Runic Double Bow","Mak","M",1],["Runic Great Axe","Mak","L",1],["Runic Potion","Mak","S",1],["Sands of Time","Mak","M",0],["Sapphire","Mak","S",1],["Satchel","Mak","M",1],["Scales","Mak","M",2],["Scalpel","Mak","S",0],["Secret Formula","Mak","M",2],["Shard of Obsidian","Mak","S",0],["Show Globe","Mak","M",0],["Shrinking Potion","Mak","S",1],["Sifting Pan","Mak","M",1],["Skyspirit Ashes","Mak","L",2],["Skyterror","Mak","L",2],["Sleeping Potion","Mak","S",0],["Smelling Salts","Mak","S",0],["Soul Ring","Mak","S",2],["Soulstone","Mak","S",1],["Spider Fern","Mak","M",1],["Spider Mace","Mak","S",1],["Spiked Censer","Mak","S",1,"w"],["Staff of the Moose","Mak","L",2],["Staff of the Wise","Mak","M",2],["Strength Potion","Mak","S",1],["Sulphur","Mak","S",0],["Sunlight Spear","Mak","M",2],["Sunlight Vault","Mak","M",2,"w"],["Sword Cane","Mak","M",0],["Tazidian Dagger","Mak","S",0],["Test Subject Alpha","Mak","L",2],["The Tome of Yyahan","Mak","M",1],["Thrown Net","Mak","M",1],["Thurible","Mak","S",0],["Tomb of the Ancients","Mak","L",1],["Vat of Acid","Mak","L",2],["Venom","Mak","S",0],["Venomander","Mak","S",0],["Venomous Dose","Mak","S",0],["Vial Launcher","Mak","M",2],["Viper Cane","Mak","M",1],["Vitality Potion","Mak","S",2],["Weaselpede","Mak","M",1],["Wild Quillback","Mak","M",1],["Wind Dragon","Mak","M",1,"w"],["28 Hour Fitness","Pygmalien","L",2],["Abacus","Pygmalien","S",2],["Apropos Chapeau","Pygmalien","M",1],["Atlas Stone","Pygmalien","M",0],["Atlatl","Pygmalien","M",1],["ATM","Pygmalien","M",0],["Aurora Dome","Pygmalien","M",1],["Badblocker","Pygmalien","S",1],["Balcony","Pygmalien","M",2],["Bandages","Pygmalien","S",0],["Beast of Burden","Pygmalien","L",2],["Beehive","Pygmalien","M",2],["Belt","Pygmalien","M",2],["Billboard","Pygmalien","L",2],["Blue Piggles A","Pygmalien","S",0],["Blue Piggles L","Pygmalien","S",0],["Blue Piggles R","Pygmalien","S",0],["Booby Trap","Pygmalien","M",1],["Boomerang","Pygmalien","M",0],["Bootstraps","Pygmalien","M",2],["Brass Knuckles","Pygmalien","S",0],["Briefcase","Pygmalien","M",0],["Bushel","Pygmalien","M",0],["Business Card","Pygmalien","S",0],["Caltrops","Pygmalien","M",3],["Cargo Shorts","Pygmalien","M",1],["Cash Cannon","Pygmalien","M",1],["Cash Register","Pygmalien","M",0],["Closed Sign","Pygmalien","M",1],["Coincure","Pygmalien","M",1],["Cold Room","Pygmalien","M",1],["Crook","Pygmalien","M",0],["Crystal Bonsai","Pygmalien","S",1],["Display Case","Pygmalien","M",1],["Dog","Pygmalien","M",0],["Double Whammy","Pygmalien","L",2],["Dragon Tooth","Pygmalien","S",2],["Fixer Upper","Pygmalien","L",0],["Flail","Pygmalien","M",0],["Flying Pig","Pygmalien","M",1],["Fort","Pygmalien","L",3],["Fountain","Pygmalien","M",1,"w"],["Games Table","Pygmalien","M",2,"w"],["Ganjo","Pygmalien","M",0],["Gavel","Pygmalien","S",1],["Globe","Pygmalien","M",1],["Golf Clubs","Pygmalien","M",0],["Gramophone","Pygmalien","M",2],["Green Piggles A","Pygmalien","S",0],["Green Piggles L","Pygmalien","S",0],["Green Piggles R","Pygmalien","S",0],["Grindstone","Pygmalien","M",1],["Gumball Machine","Pygmalien","M",1],["Haladie","Pygmalien","S",0],["Hammock","Pygmalien","M",1],["Hatchet","Pygmalien","S",0],["Heirlooms","Pygmalien","S",0],["Hogwash","Pygmalien","L",1],["Hot Stones","Pygmalien","S",0],["Hypergreens","Pygmalien","M",1],["Ice Cream Truck","Pygmalien","L",1],["Ice Luge","Pygmalien","S",2],["Igloo","Pygmalien","L",1],["Jabalian Dagger","Pygmalien","M",1],["Jabalian Drum","Pygmalien","L",2],["Jabalian Recurve Bow","Pygmalien","M",1],["Jabalian Totem","Pygmalien","M",0,"w"],["Keychain","Pygmalien","S",2],["Kukri","Pygmalien","S",0],["Landscraper","Pygmalien","L",1],["Laser Security System","Pygmalien","S",1],["Ledger","Pygmalien","M",1],["Lemonade Stand","Pygmalien","L",1],["Lion Cane","Pygmalien","M",2],["Loupe","Pygmalien","S",2],["Lumboars","Pygmalien","M",0],["Luxury Kiuas","Pygmalien","M",0],["Luxury Tents","Pygmalien","L",2],["Marbles","Pygmalien","S",0],["Masterpiece","Pygmalien","M",1],["Matchbox","Pygmalien","S",0],["Model Ship","Pygmalien","M",1],["Money Furnace","Pygmalien","M",0],["Money Tree","Pygmalien","L",0],["Monocle","Pygmalien","S",1],["Mr. Morland's Package","Pygmalien","S",0],["Oinkment","Pygmalien","S",1],["Open Sign","Pygmalien","M",2],["Orange Piggles A","Pygmalien","S",0],["Orange Piggles L","Pygmalien","S",0],["Orange Piggles R","Pygmalien","S",0],["Pawn Shop","Pygmalien","L",0],["PenFT","Pygmalien","S",1],["Pepper Spray","Pygmalien","S",0],["Piggles","Pygmalien","S",0],["Piggles Board","Pygmalien","M",2],["Piggles Launcher","Pygmalien","M",0],["Piggles Protectors","Pygmalien","S",0],["PiggleStorm Gaming House","Pygmalien","L",2],["Piggy Bank","Pygmalien","S",0],["Pinata","Pygmalien","M",0],["Pitchfork","Pygmalien","M",0],["Pontoon Skimmer","Pygmalien","L",1],["Premium Green Piggles","Pygmalien","S",0],["Premium Orange Piggles","Pygmalien","S",0],["Premium Piggles","Pygmalien","S",0],["Premium Red Piggles","Pygmalien","S",0],["Premium Yellow Piggles","Pygmalien","S",0],["Private Hot Springs","Pygmalien","L",1],["Private Jet","Pygmalien","L",1],["Prospero's Package","Pygmalien","M",0],["Pyg's Gym","Pygmalien","L",1],["Red Piggles A","Pygmalien","S",0],["Red Piggles L","Pygmalien","S",0],["Red Piggles R","Pygmalien","S",0],["Regal Blade","Pygmalien","M",0],["Rewards Card","Pygmalien","S",0],["Riceballer","Pygmalien","M",1],["Ring King Gauntlets","Pygmalien","S",0],["Robe","Pygmalien","M",0],["Safe","Pygmalien","M",0],["Sauna","Pygmalien","M",1],["Shipment","Pygmalien","L",1],["Showcase","Pygmalien","M",0],["Signet Ring","Pygmalien","S",0],["Silk Scarf","Pygmalien","M",0],["Skyscraper","Pygmalien","L",2],["Slingshot","Pygmalien","S",0],["Snow Globe","Pygmalien","M",1],["Snowmobile","Pygmalien","M",1],["Spacescraper","Pygmalien","L",2],["Speedrunner","Pygmalien","S",1],["Spices","Pygmalien","S",2],["Spiky Shield","Pygmalien","M",0],["Sponsored Apparel","Pygmalien","M",1],["Stained Glass Window","Pygmalien","M",2],["Steam Ladle","Pygmalien","S",0],["Stopwatch","Pygmalien","S",2],["Streaming Setup","Pygmalien","M",1],["Subscraper","Pygmalien","L",2],["Succulents","Pygmalien","S",0],["Tea Set","Pygmalien","M",1],["Textiles","Pygmalien","M",2],["Tournament Arena","Pygmalien","L",3],["Tusked Helm","Pygmalien","S",0],["Unused Card","Pygmalien","M",0],["Uwashiwali Bird","Pygmalien","S",0],["Vending Machine","Pygmalien","M",1],["Vineyard","Pygmalien","L",1],["VIP Pass","Pygmalien","S",1],["Weights","Pygmalien","M",0],["Windmill","Pygmalien","L",2],["Wrist Warrior","Pygmalien","S",0],["Yellow Piggles A","Pygmalien","S",0],["Yellow Piggles L","Pygmalien","S",0],["Yellow Piggles R","Pygmalien","S",0],["Yetarian Club","Pygmalien","L",2],["Yo-Yo","Pygmalien","S",1],["Aerial Turret","Stelle","M",0],["Aero's Package","Stelle","M",0],["Air-Pressure Rifle","Stelle","M",0],["Airplane Glue","Stelle","S",0],["Altimeter","Stelle","S",1],["Anemometer","Stelle","M",1],["Angle Grinder Drone","Stelle","S",0],["Atlas","Stelle","M",1,"w"],["Aviators","Stelle","S",0],["Balloon Engine","Stelle","M",0],["Battle Balloon","Stelle","M",1],["Battle Drone","Stelle","M",1],["Binoculars","Stelle","S",0],["Bird Cage","Stelle","M",1],["Blow Torch","Stelle","S",0],["Bomb Voyage","Stelle","M",2],["Boom Boom Bot","Stelle","S",0],["Boosted Saucer","Stelle","L",1],["Box Cutter","Stelle","S",0],["Box of Fireworks","Stelle","M",1,"w"],["Buster","Stelle","M",2],["Caracara","Stelle","M",0],["Cauterizer","Stelle","M",1,"w"],["Chicken Cannon","Stelle","M",0],["Cirrus Feather","Stelle","S",2,"w"],["Cloche Hat","Stelle","M",1],["Clockwork Disc","Stelle","S",0],["Cloud Tanker","Stelle","L",1],["Compass","Stelle","S",1,"w"],["Cruise Ship","Stelle","L",1],["Daggerwing","Stelle","L",2],["Darts","Stelle","S",0],["Delivery Drone","Stelle","M",0],["Drafting Table","Stelle","M",1],["Eject Button","Stelle","S",1],["Experimental Garage","Stelle","L",2],["Fire Bomb","Stelle","S",0],["Fire Hose","Stelle","M",1],["Firecrackers","Stelle","S",1],["Flame Jet Drone","Stelle","S",0],["Flare Gun","Stelle","S",1],["Flashbang","Stelle","S",1],["Flycycle","Stelle","S",0],["Freefall Simulator","Stelle","M",0],["Gatling Gun","Stelle","M",1],["Goggles","Stelle","S",0],["Grabinator","Stelle","M",2],["Gyro Gunsight","Stelle","S",0],["Hammer","Stelle","S",2],["Hang Glider","Stelle","L",2],["Hangar","Stelle","L",1],["Headset","Stelle","S",0],["Hydraulic Squeezer","Stelle","M",1],["Hydrogen Tank","Stelle","M",1],["Ice Bomb","Stelle","S",2],["In-Flight Meal","Stelle","M",1],["Inertial Dampener","Stelle","S",1],["Jetpack","Stelle","S",0],["Joystick","Stelle","S",1],["Kite","Stelle","M",1],["Launch Tower","Stelle","L",1],["LavaRoller","Stelle","M",2],["Lightning Butterfly","Stelle","S",0],["Lightning Focuser","Stelle","M",2,"w"],["Lightning Rod","Stelle","L",2],["Lowroller","Stelle","M",1],["Lunch Box","Stelle","M",1],["MagShield","Stelle","L",2],["Marshalling Lights","Stelle","S",0],["Molten Ball Blaster","Stelle","M",0],["Multitool","Stelle","S",1],["Ni-Kola","Stelle","S",1],["Oblivion Cannon","Stelle","L",2],["Oblivion Vortex","Stelle","M",2],["Observatory","Stelle","L",1],["Orbital Polisher","Stelle","S",1],["Ornithopter","Stelle","S",0],["Oxygen Mask","Stelle","M",0],["Oxygen Tank","Stelle","M",1],["Paper Airplane","Stelle","S",0],["Parachute","Stelle","M",1],["Parts Picker","Stelle","S",2],["Pillbuggy","Stelle","M",1],["Pilot's Wings","Stelle","S",1],["Pinwheel","Stelle","S",0],["Pogo Stick","Stelle","M",1],["Portable Shield Generator","Stelle","M",1],["Precision Calipers","Stelle","S",0],["Pressure Heater","Stelle","M",1],["Private Runabout","Stelle","L",1],["Propeller","Stelle","M",1],["Radar Dome","Stelle","L",2],["Ramming Balloon","Stelle","M",1],["Recycler Bot","Stelle","S",0],["Recycling Truck","Stelle","M",1,"w"],["Red Lantern","Stelle","S",1],["Relay Drone","Stelle","M",1],["Repair Drone","Stelle","S",2],["Rivet Gun","Stelle","S",1],["Rocket Drone","Stelle","S",0],["Salvage Yard","Stelle","L",1],["Sandbags","Stelle","M",1],["Security Drone","Stelle","M",0],["Seeker Probe","Stelle","S",1],["Sirens","Stelle","M",1],["Sky Anchor","Stelle","M",1],["Skyliner","Stelle","L",2],["Smoke Detector","Stelle","S",1],["Solar Drone","Stelle","S",0],["Space Laser","Stelle","L",2],["Spotlight","Stelle","M",2],["Squirrel Suit","Stelle","M",0],["Steam Hose","Stelle","M",1],["Steam Washer","Stelle","M",0],["Stellar Swallowtail","Stelle","L",2],["Stelle's Workshop","Stelle","L",2],["Sweeper Drone","Stelle","S",0,"w"],["Targeting Drone","Stelle","S",0],["Tethers","Stelle","M",0],["The Big One","Stelle","M",2],["Toolbox","Stelle","M",0],["Tugboat","Stelle","S",1],["Vortex Cannon","Stelle","L",2],["Weather Machine","Stelle","L",1],["Windbreaker","Stelle","M",1],["Wrecking Ball","Stelle","M",2],["Wrench","Stelle","S",2],["Ambergris","Vanessa","S",0],["Anchor","Vanessa","M",2],["Arbalest","Vanessa","M",1],["Astrolabe","Vanessa","M",1],["Ballista","Vanessa","L",2],["Barrel","Vanessa","M",0],["Bayonet","Vanessa","S",0],["Beach Ball","Vanessa","M",0],["Bilge Worm","Vanessa","S",0],["Bladed Hoverboard","Vanessa","M",1],["Blowgun","Vanessa","S",2],["Blunderbuss","Vanessa","M",2],["Bolas","Vanessa","S",0],["Bonfire","Vanessa","M",1],["Burnacuda","Vanessa","S",0,"w"],["Butterfly Swords","Vanessa","S",1],["Calico","Vanessa","S",0],["Cannon","Vanessa","M",0],["Cannonade","Vanessa","L",2],["Cannonball","Vanessa","S",1],["Captain's Quarters","Vanessa","L",1],["Captain's Wheel","Vanessa","M",1],["Card Table","Vanessa","M",1],["Catfish","Vanessa","S",0],["Cauterizing Blade","Vanessa","M",1],["Chum","Vanessa","S",0],["Clamera","Vanessa","S",1],["Colt's Package","Vanessa","L",1],["Concealed Dagger","Vanessa","S",0],["Coral","Vanessa","S",0],["Coral Armor","Vanessa","M",0],["Cove","Vanessa","L",0],["Crow's Nest","Vanessa","L",1],["Custom Scope","Vanessa","S",1],["Cutlass","Vanessa","M",0],["Cyber-Sai","Vanessa","M",1],["Dam","Vanessa","L",2],["Darkwater Anglerfish","Vanessa","M",1],["Dart Launcher","Vanessa","S",1],["Disguise","Vanessa","M",1],["Dive Weights","Vanessa","S",1],["Diving Helmet","Vanessa","M",2],["Dock Lines","Vanessa","M",1],["Double Barrel","Vanessa","M",0],["Electric Eels","Vanessa","L",2],["Elemental Depth Charge","Vanessa","M",1],["Figurehead","Vanessa","M",1],["Fishing Net","Vanessa","M",0],["Fishing Rod","Vanessa","M",0],["Flagship","Vanessa","L",1],["Flying Fish","Vanessa","S",0],["Grapeshot","Vanessa","S",0],["Grappling Hook","Vanessa","S",0],["Grenade","Vanessa","S",0],["Handaxe","Vanessa","S",0],["Harpoon","Vanessa","M",1],["Holsters","Vanessa","S",1],["Honing Steel","Vanessa","S",0],["Ice Pick","Vanessa","S",1],["Iceberg","Vanessa","L",3],["IllusoRay","Vanessa","S",0],["Incendiary Rounds","Vanessa","S",1],["Integrated HUD","Vanessa","S",1],["Javelin","Vanessa","M",1],["Jellyfish","Vanessa","S",0],["Jetbike","Vanessa","L",1],["Jitte","Vanessa","S",1],["Katana","Vanessa","M",0],["Korxena Crest","Vanessa","S",1],["Kusarigama","Vanessa","S",1],["Langxian","Vanessa","M",0],["Life Preserver","Vanessa","M",0],["Lighter","Vanessa","S",0],["Lighthouse","Vanessa","L",2],["Lionfish","Vanessa","M",1,"w"],["Lockbox","Vanessa","M",1],["Mantis Shrimp","Vanessa","S",0],["Marlon","Vanessa","M",0],["Mr. Richardson","Vanessa","S",1],["Musket","Vanessa","M",1],["Narwhal","Vanessa","S",0],["Nautica's Package","Vanessa","M",0],["Nesting Doll","Vanessa","S",1],["Old Saltclaw","Vanessa","S",1],["Oni Mask","Vanessa","M",1],["Orange Julian","Vanessa","M",1],["Pearl","Vanessa","S",0],["Pesky Pete","Vanessa","S",0],["Pet Rock","Vanessa","S",0],["Piano","Vanessa","M",2],["Piranha","Vanessa","S",0],["Pistol Sword","Vanessa","M",2],["Pop Snappers","Vanessa","S",0],["Port","Vanessa","L",1],["Powder Horn","Vanessa","S",0],["Powder Keg","Vanessa","M",2],["Pufferfish","Vanessa","M",1],["Ramrod","Vanessa","M",0],["Repeater","Vanessa","M",1],["Revolver","Vanessa","S",0],["Rifle","Vanessa","M",0],["Rowboat","Vanessa","M",2],["Scimitar of the Deep","Vanessa","M",1],["Sea Shell","Vanessa","S",0],["Seadog's Saloon","Vanessa","L",1],["Seashadow","Vanessa","M",1],["Seaweed","Vanessa","S",0],["Sextant","Vanessa","M",1],["Sharkclaws","Vanessa","M",0],["Sharkray","Vanessa","M",1],["Shipwreck","Vanessa","L",3],["Shoe Blade","Vanessa","S",0],["Shot Glasses","Vanessa","S",1],["Shovel","Vanessa","M",0],["Shuriken","Vanessa","S",0],["Slumbering Primordial","Vanessa","L",2],["Sniper Rifle","Vanessa","M",2],["Spyglass","Vanessa","M",2],["Star Chart","Vanessa","M",0],["Stealth Glider","Vanessa","L",1],["Submarine","Vanessa","L",1],["Submersible","Vanessa","M",1],["Suppressor","Vanessa","S",1],["Swash Buckle","Vanessa","M",2],["Switchblade","Vanessa","S",0],["The Boulder","Vanessa","L",2],["Throwing Knives","Vanessa","S",2],["Tiny Cutlass","Vanessa","S",0],["Torpedo","Vanessa","M",1],["Tortuga","Vanessa","L",2],["Treasure Map","Vanessa","M",1,"w"],["Trebuchet","Vanessa","L",1],["Tripwire","Vanessa","M",2],["Tropical Island","Vanessa","L",2],["Turtle Shell","Vanessa","M",2],["Vampire Squid","Vanessa","S",1],["Volcanic Vents","Vanessa","M",0],["Wanted Poster","Vanessa","M",1],["Water Wheel","Vanessa","L",1],["Weather Glass","Vanessa","M",1],["Wetware","Vanessa","M",0],["Yeti Crab","Vanessa","S",0],["Zoarcid","Vanessa","S",0],["Aila Chibi","The Dragons","S",0,"w"],["Amp","The Dragons","M",0,"w"],["A Note","The Dragons","S",0,"w"],["Arcade Machine","The Dragons","M",0,"w"],["Backstage Pass","The Dragons","S",0,"w"],["Backup Dancer","The Dragons","M",0,"w"],["Bandana","The Dragons","S",0,"w"],["Bangles","The Dragons","S",0,"w"],["Bass","The Dragons","M",0,"w"],["Bedazzler","The Dragons","S",0,"w"],["Black Lipstick","The Dragons","S",0,"w"],["Blades","The Dragons","M",0,"w"],["B Note","The Dragons","S",0,"w"],["Bomber Jacket","The Dragons","M",0,"w"],["Bongos","The Dragons","S",0,"w"],["Boombox","The Dragons","M",0,"w"],["Boom Mic","The Dragons","M",0,"w"],["Bubble Gum","The Dragons","S",0,"w"],["Choker","The Dragons","S",0,"w"],["Chronos Chibi","The Dragons","S",0,"w"],["C Note","The Dragons","S",0,"w"],["Cobweb Chibi","The Dragons","S",0,"w"],["Concert Hall","The Dragons","L",0,"w"],["Confetti Cannon","The Dragons","S",0,"w"],["Cymbal","The Dragons","M",0,"w"],["Death Metal Drum Kit","The Dragons","L",0,"w"],["Disco Drone","The Dragons","S",0,"w"],["D Note","The Dragons","S",0,"w"],["Dance Studio","The Dragons","L",2],["Dragon Harp","The Dragons","L",0,"w"],["Dragonheart Pendant","The Dragons","S",0,"w"],["Dragon Lighter","The Dragons","S",0,"w"],["Dragon's Breath Mints","The Dragons","S",0,"w"],["Dragon Statue","The Dragons","S",0,"w"],["Drag Racer","The Dragons","L",0,"w"],["Energy Shot","The Dragons","S",0,"w"],["E Note","The Dragons","S",0,"w"],["Equipment Van","The Dragons","L",0,"w"],["Event Poster","The Dragons","S",0,"w"],["Fingerless Gloves","The Dragons","S",0,"w"],["Fireworks Drone","The Dragons","S",0,"w"],["Flame Skirt","The Dragons","M",0,"w"],["Flute","The Dragons","S",0,"w"],["F Note","The Dragons","S",0,"w"],["Flaming Baton","The Dragons","M",0],["G Note","The Dragons","S",0,"w"],["Green Screen","The Dragons","M",0,"w"],["Guzheng","The Dragons","L",0,"w"],["Hairpins","The Dragons","S",0,"w"],["Harmonica","The Dragons","S",0,"w"],["Heels","The Dragons","S",0,"w"],["Hef Chibi","The Dragons","S",0,"w"],["Hoodie","The Dragons","M",0,"w"],["Hot Pants","The Dragons","M",0,"w"],["Hover Pad","The Dragons","M",0,"w"],["Ignitar","The Dragons","M",0,"w"],["ISO-Belle","The Dragons","S",0,"w"],["Ita Bag","The Dragons","S",1],["Jammer","The Dragons","S",0,"w"],["Jin Chibi","The Dragons","S",0,"w"],["Keytar","The Dragons","M",0,"w"],["Kicks","The Dragons","M",0,"w"],["Laser Bow","The Dragons","S",0,"w"],["Light Drone","The Dragons","S",0,"w"],["Lightstick","The Dragons","S",0,"w"],["Light-Up Sneakers","The Dragons","S",0,"w"],["Lumi","The Dragons","S",0,"w"],["Maracas","The Dragons","S",0,"w"],["Mecha Dragon","The Dragons","L",0,"w"],["Megaphone","The Dragons","S",0,"w"],["Mic Strap","The Dragons","M",0],["Microphone","The Dragons","S",0,"w"],["Mini Disc Launcher","The Dragons","S",0,"w"],["Mini Keyboard","The Dragons","S",0,"w"],["Mixer","The Dragons","M",3],["Multimeter","The Dragons","S",0,"w"],["Neon Sign","The Dragons","M",0,"w"],["Panpipes","The Dragons","S",0,"w"],["Patch","The Dragons","S",0,"w"],["Photo Booth","The Dragons","M",0,"w"],["Pipe Organ","The Dragons","L",0,"w"],["Power Bank","The Dragons","S",0,"w"],["Puffer Jacket","The Dragons","M",0,"w"],["Pyrotechnics","The Dragons","S",0,"w"],["Quixel Chibi","The Dragons","S",0,"w"],["Razor Bow","The Dragons","S",0,"w"],["Rhythm Sticks","The Dragons","S",0,"w"],["Rin Chibi","The Dragons","S",0,"w"],["Rings","The Dragons","S",0,"w"],["Saxophone","The Dragons","M",0,"w"],["Scaled Jacket","The Dragons","M",0,"w"],["Scorch","The Dragons","M",0,"w"],["Shelby Chibi","The Dragons","S",0,"w"],["Shotgun Mic","The Dragons","M",1],["Shredder","The Dragons","M",0,"w"],["Signal Booster","The Dragons","M",0,"w"],["Smoke Machine","The Dragons","M",0,"w"],["Smokey","The Dragons","S",0,"w"],["Sound Engineer","The Dragons","S",0,"w"],["Sparkler","The Dragons","S",0,"w"],["Spiked Jacket","The Dragons","M",0,"w"],["Spray Can","The Dragons","S",0,"w"],["Star Projector","The Dragons","S",0,"w"],["Stompers","The Dragons","M",0,"w"],["Straight Edge","The Dragons","S",0,"w"],["Strobe Grenade","The Dragons","S",0,"w"],["Superfan","The Dragons","M",0,"w"],["Synth","The Dragons","M",0,"w"],["Talon Earrings","The Dragons","S",0,"w"],["Tambourine","The Dragons","S",0,"w"],["Ticket Terra","The Dragons","M",0,"w"],["Tour Bus","The Dragons","L",0,"w"],["Tour Schedule","The Dragons","M",0,"w"],["Trumpet","The Dragons","S",0,"w"],["Tuba","The Dragons","M",0,"w"],["Turner","The Dragons","M",0,"w"],["Violin Bow","The Dragons","M",0,"w"],["Visor","The Dragons","S",0,"w"],["Vocoder","The Dragons","S",0,"w"],["Whistling Glaive","The Dragons","L",0,"w"],["Wig Closet","The Dragons","M",0,"w"],["Wings","The Dragons","M",0,"w"],["Wireless Headset","The Dragons","S",0,"w"]];
+</script>
+<script>
+const KEY = 'bazaarTracker.v1';
+const HEROES = ['Vanessa', 'Pygmalien', 'Dooley', 'Mak', 'Stelle', 'Jules', 'Karnok', 'The Dragons'];
+const GROUPS = [...HEROES, 'Common'];
+const GROUP_LABEL = g => g === 'Common' ? 'Common (any hero)' : g;
+const SIZE_NAME = { S: 'Small', M: 'Medium', L: 'Large' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const low = s => s.toLowerCase();
+const normName = s => s.trim().replace(/\s+/g, ' ');
+const today = () => new Date().toISOString().slice(0, 10);
+
+const DB = new Map(ITEM_DB.map(([name, hero, size, , img]) => [low(name), { name, hero, size, img }]));
+
+/* ---------- pictures ---------- */
+/* pictures live in the bazaar-images folder next to this file */
+const IMG_DIR = 'bazaar-images/';
+const heroImgUrl = h => HEROES.includes(h) ? `${IMG_DIR}heroes/${h.replace(/[^A-Za-z0-9]/g, '')}.jpg` : '';
+const HERO_IMG = Object.fromEntries(HEROES.map(h => [h, 1]));
+const heroImg = (h, cls = 'hp') => HERO_IMG[h] ? `<img class="${cls}" src="${heroImgUrl(h)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '';
+function itemImgUrl(name) {
+  const d = DB.get(low(name)); if (!d) return '';
+  return `${IMG_DIR}items/${d.name.replace(/[^A-Za-z0-9]/g, '')}.${d.img === 'w' ? 'webp' : 'avif'}`;
+}
+const itemImg = name => { const u = itemImgUrl(name); return u ? `<img class="ii" src="${u}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''; };
+
+/* hero picker: portrait buttons that write into a hidden input and fire `evt` on it */
+const PICKERS = [];
+function heroPicker(boxId, inputId, anyLabel, evt) {
+  const box = $(boxId), input = $(inputId);
+  const opts = [...(anyLabel ? [['', anyLabel]] : []), ...HEROES.map(h => [h, h])];
+  const render = () => {
+    box.innerHTML = opts.map(([v, l]) => `<button type="button" class="hbtn ${input.value === v ? 'on' : ''}" data-v="${esc(v)}">${v ? heroImg(v, '') : '<span class="any">★</span>'}<span>${esc(l)}</span></button>`).join('');
+    box.querySelectorAll('.hbtn').forEach(b => b.onclick = () => { input.value = b.dataset.v; render(); input.dispatchEvent(new Event(evt)); });
+  };
+  PICKERS.push(render);
+  if (!anyLabel && !input.value) input.value = HEROES[0];
+  render();
+}
+const renderPickers = () => PICKERS.forEach(f => f());
+
+let state = load();
+let draft = { items: [] };
+let editingId = null;
+let itemSort = { key: 'count', dir: -1 };
+let colHero = '';
+let vtype = null;
+
+function fixRun(r) {
+  delete r.wins; r.items.forEach(i => delete i.size); // victories only now
+  if (r.type !== 'Gold' && r.type !== 'Diamond') r.type = 'Gold'; // older entries had no type
+  if (!(r.updated > 0)) r.updated = 1; // last-change time, used to merge devices
+}
+function load() {
+  let s;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (!s || !Array.isArray(s.runs)) s = { runs: [] };
+  if (!s.deleted || typeof s.deleted !== 'object') s.deleted = {}; // id -> deletion time
+  s.runs.forEach(fixRun);
+  return s;
+}
+// A Diamond victory also counts as a Gold victory, so 'Gold' means Gold or Diamond.
+const ofType = (runs, t) => t === 'Diamond' ? runs.filter(r => r.type === 'Diamond') : runs;
+let warnedStorage = false;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { if (!warnedStorage) { warnedStorage = true; alert('This browser is blocking storage, so victories will not be kept after closing. Use Data > Export backup to save them.'); } }
+}
+function toast(msg, bad) {
+  const t = $('toast'); t.textContent = msg; t.style.background = bad ? 'var(--bad)' : 'var(--good)';
+  t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* number of victories each item (lowercase name) appears in */
+function victoryCounts(runs = state.runs) {
+  const m = new Map();
+  for (const r of runs) for (const k of new Set(r.items.map(i => low(i.name)))) m.set(k, (m.get(k) || 0) + 1);
+  return m;
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(name) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+  renderAll();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- log form ---------- */
+function setVtype(t) {
+  vtype = t;
+  $('vtype').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === t));
+  renderChips();
+}
+$('vtype').querySelectorAll('button').forEach(b => b.onclick = () => setVtype(b.dataset.v));
+heroPicker('heroPick', 'hero', null, 'change');
+function renderItemList() {
+  const names = ITEM_DB.map(([n]) => n);   // every item: boards can hold other characters' items
+  itemNames = names;
+}
+
+/* item suggestions: our own list (Android Chrome barely shows <datalist>) */
+let itemNames = [], sugList = [], sugOn = -1;
+function renderSug() {
+  const box = $('itemSug'), q = low(normName($('itemName').value));
+  sugList = !q ? [] : [...itemNames.filter(n => low(n).startsWith(q)),
+                       ...itemNames.filter(n => !low(n).startsWith(q) && low(n).includes(q))].slice(0, 8);
+  if (sugList.length === 1 && low(sugList[0]) === q) sugList = [];   // already typed in full
+  sugOn = Math.min(sugOn, sugList.length - 1);
+  box.hidden = !sugList.length;
+  $('itemName').setAttribute('aria-expanded', String(!!sugList.length));
+  box.innerHTML = sugList.map((n, i) => {
+    const k = low(n).indexOf(q);
+    const label = esc(n.slice(0, k)) + '<b>' + esc(n.slice(k, k + q.length)) + '</b>' + esc(n.slice(k + q.length));
+    return `<div role="option" data-i="${i}" class="${i === sugOn ? 'on' : ''}">${itemImg(n)}<span>${label}</span></div>`;
+  }).join('');
+}
+function closeSug() { sugList = []; sugOn = -1; $('itemSug').hidden = true; $('itemName').setAttribute('aria-expanded', 'false'); }
+function pickSug(i) { $('itemName').value = sugList[i]; closeSug(); addItem(); }
+// pointerdown + preventDefault keeps the keyboard open on phones while picking
+$('itemSug').addEventListener('pointerdown', e => {
+  const row = e.target.closest('[data-i]'); if (!row) return;
+  e.preventDefault(); pickSug(+row.dataset.i);
+});
+$('itemName').addEventListener('input', () => { sugOn = -1; renderSug(); });
+$('itemName').addEventListener('blur', () => setTimeout(closeSug, 150));
+$('itemName').addEventListener('keydown', e => {
+  if (!sugList.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const n = sugList.length + 1;   // rows plus "none highlighted"
+    sugOn = ((sugOn + 1 + (e.key === 'ArrowDown' ? 1 : -1)) % n + n) % n - 1;
+    renderSug();
+  } else if (e.key === 'Escape') { e.stopPropagation(); closeSug(); }
+});
+$('hero').addEventListener('change', () => { renderItemList(); updateHint(); });
+
+function renderChips() {
+  const counts = victoryCounts(ofType(state.runs.filter(r => r.id !== editingId), vtype));
+  $('chips').innerHTML = draft.items.length ? draft.items.map((it, i) => {
+    const isNew = !!vtype && DB.has(low(it.name)) && !counts.has(low(it.name));
+    const sz = DB.get(low(it.name))?.size;
+    return `<span class="chip ${isNew ? 'new' : ''}" title="${isNew ? `New for your ${vtype} collection!` : ''}">${itemImg(it.name)}${esc(it.name)}${sz ? ` <span class="size">${sz}</span>` : ''}${isNew ? ' ★' : ''}<span class="x" data-i="${i}" title="Remove">×</span></span>`;
+  }).join('') : '<span class="muted" style="font-size:13px">No items added yet.</span>';
+  $('chips').querySelectorAll('.x').forEach(x => x.onclick = () => { draft.items.splice(+x.dataset.i, 1); renderChips(); });
+}
+function updateHint() {
+  const v = normName($('itemName').value), h = $('itemHint');
+  if (!v) { h.textContent = ''; h.className = 'hint'; return; }
+  const d = DB.get(low(v));
+  if (d) {
+    h.textContent = `${SIZE_NAME[d.size] || ''} ${GROUP_LABEL(d.hero)} item`;
+    h.className = 'hint';
+  } else { h.textContent = 'Not an item on the list'; h.className = 'hint warn'; }
+}
+$('itemName').addEventListener('input', updateHint);
+function addItem() {
+  const raw = normName($('itemName').value);
+  if (!raw) return;
+  const d = DB.get(low(raw));
+  if (!d) return toast(`"${raw}" isn't on the item list`, true);
+  const name = d.name;
+  if (draft.items.some(i => low(i.name) === low(name))) return toast(`${name} is already on this board`, true);
+  draft.items.push({ name });
+  $('itemName').value = '';
+  updateHint(); $('itemName').focus(); renderChips();
+}
+$('addItem').onclick = addItem;
+$('itemName').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (sugOn >= 0) return pickSug(sugOn);
+  // Enter on a partial name takes the only / first suggestion
+  if (sugList.length && !DB.has(low(normName($('itemName').value)))) return pickSug(0);
+  closeSug(); addItem();
+});
+
+function resetForm() {
+  editingId = null;
+  draft = { items: [] };
+  const last = state.runs[state.runs.length - 1];
+  $('hero').value = last && HEROES.includes(last.hero) ? last.hero : HEROES[0];
+  $('mode').value = last ? last.mode : 'Ranked';
+  $('date').value = today();
+  $('formTitle').textContent = 'Log a 10-win victory'; $('saveRun').textContent = 'Save victory';
+  $('cancelEdit').style.display = 'none';
+  setVtype(null); renderPickers();
+  renderItemList(); renderChips(); updateHint();
+}
+$('cancelEdit').onclick = () => { resetForm(); closeLog(); };
+function openLog() {
+  $('logPanel').hidden = false; $('openLog').hidden = true;
+  $('logPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function closeLog() {
+  if (editingId) resetForm();
+  $('logPanel').hidden = true; $('openLog').hidden = false;
+}
+$('openLog').onclick = openLog;
+$('closeLog').onclick = closeLog;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('logPanel').hidden) closeLog(); });
+
+$('saveRun').onclick = () => {
+  if (!vtype) return toast('Pick Gold or Diamond victory', true);
+  if (normName($('itemName').value)) addItem();
+  if (!draft.items.length) return toast('Add the items from your board first', true);
+  const before = victoryCounts(ofType(state.runs.filter(r => r.id !== editingId), vtype));
+  const run = {
+    id: editingId || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+    type: vtype, date: $('date').value || today(), hero: $('hero').value, mode: $('mode').value,
+    items: draft.items.slice(), updated: Date.now()
+  };
+  const wasEdit = !!editingId;
+  const at = wasEdit ? state.runs.findIndex(r => r.id === editingId) : -1;
+  if (at >= 0) state.runs[at] = run;
+  else state.runs.push(run);
+  delete state.deleted[run.id];
+  save();
+  const fresh = run.items.filter(i => DB.has(low(i.name)) && !before.has(low(i.name))).length;
+  toast((wasEdit ? `${vtype} victory updated.` : `${vtype} victory saved!`) + (fresh ? ` ${fresh} new ${vtype} item${fresh > 1 ? 's' : ''} ★` : ''));
+  resetForm(); closeLog(); renderAll();
+};
+
+function editRun(id) {
+  const r = state.runs.find(r => r.id === id); if (!r) return;
+  editingId = id;
+  draft = { items: r.items.map(i => ({ ...i })) };
+  $('hero').value = r.hero; $('mode').value = r.mode; $('date').value = r.date;
+  $('formTitle').textContent = 'Edit victory'; $('saveRun').textContent = 'Update victory';
+  $('cancelEdit').style.display = '';
+  setVtype(r.type); renderPickers();
+  renderItemList(); renderChips(); showTab('collection'); openLog();
+}
+function deleteRun(id) {
+  if (!confirm('Delete this victory?')) return;
+  state.runs = state.runs.filter(r => r.id !== id); state.deleted[id] = Date.now();
+  save(); renderAll(); toast('Victory deleted');
+}
+
+/* ---------- collection ---------- */
+heroPicker('colWonOnPick', 'colWonOn', 'Any character', 'input');
+['colWonOn', 'colSearch', 'colSize', 'colShow'].forEach(id => $(id).addEventListener('input', renderCollection));
+const pctText = (d, t) => { const p = t ? d / t * 100 : 0; return (p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)) + '%'; };
+function renderCollection() {
+  const wonOn = $('colWonOn').value;
+  const pool = wonOn ? state.runs.filter(r => r.hero === wonOn) : state.runs;
+  const gC = victoryCounts(ofType(pool, 'Gold')), dC = victoryCounts(ofType(pool, 'Diamond'));
+  const has = { g: k => gC.has(k), d: k => dC.has(k), a: k => gC.has(k) || dC.has(k) };
+  // [gold, diamond, either, total] for a list of items
+  const tally = list => { const r = [0, 0, 0, list.length];
+    list.forEach(([n]) => { const k = low(n); if (has.g(k)) r[0]++; if (has.d(k)) r[1]++; if (has.a(k)) r[2]++; }); return r; };
+  const byGroup = Object.fromEntries(GROUPS.map(g => [g, tally(ITEM_DB.filter(([, h]) => h === g))]));
+  const all = tally(ITEM_DB);
+  const on = wonOn ? ` on ${esc(wonOn)}` : '';
+
+  $('overall').innerHTML = [['Gold victories', 0, 'g'], ['Diamond victories', 1, 'd']].map(([lbl, i, c]) =>
+    `<div><div class="lbl">${lbl}${on}</div><div class="big c-${c}">${pctText(all[i], all[3])}</div>
+      <div class="sub2">${all[i]} of ${all[3]} items</div><div class="bar"><span class="f-${c}" style="width:${all[i] / all[3] * 100}%"></span></div></div>`).join('');
+
+  const hb = (c, letter, d, t) => `<div class="hb"><b class="c-${c}">${letter}</b><div class="bar"><span class="f-${c}" style="width:${t ? d / t * 100 : 0}%"></span></div><span class="muted">${d}/${t}</span></div>`;
+  $('heroCards').innerHTML = [['', all], ...GROUPS.map(g => [g, byGroup[g]])].map(([g, [gd, dd, ad, t]]) =>
+    `<div class="hero-card ${colHero === g ? 'sel' : ''}" data-g="${g}">
+      <div class="n">${heroImg(g)}${g ? esc(GROUP_LABEL(g)) : 'All items'}${gd === t && dd === t && t ? ' ✓' : ''}</div>
+      ${hb('g', 'G', gd, t)}${hb('d', 'D', dd, t)}</div>`).join('');
+  $('heroCards').querySelectorAll('.hero-card').forEach(c => c.onclick = () => { colHero = colHero === c.dataset.g ? '' : c.dataset.g; renderCollection(); });
+
+  const q = low($('colSearch').value.trim()), sz = $('colSize').value, show = $('colShow').value;
+  const keep = k => ({ all: true, missG: !has.g(k), missD: !has.d(k),
+    hasG: has.g(k), hasD: has.d(k), gNotD: has.g(k) && !has.d(k) })[show];
+  const html = (colHero ? [colHero] : GROUPS).map(g => {
+    const items = ITEM_DB.filter(([n, h, s]) => h === g && (!sz || s === sz) && (!q || low(n).includes(q)) && keep(low(n)));
+    if (!items.length) return '';
+    const [gd, dd, , t] = byGroup[g];
+    return `<div class="group-title"><span>${esc(GROUP_LABEL(g))}</span><span><span class="c-g">G ${gd}/${t}</span> &nbsp; <span class="c-d">D ${dd}/${t}</span></span></div><div class="tiles">` +
+      items.map(([n, , s]) => { const k = low(n), gn = gC.get(k) || 0, dn = dC.get(k) || 0;
+        return `<div class="tile ${gn ? 'hasG' : ''} ${dn ? 'hasD' : ''}" data-n="${esc(n)}" title="${esc(n)}: ${gn} Gold-or-better victor${gn === 1 ? 'y' : 'ies'}, ${dn} Diamond${on.replace(/&amp;/g, '&')}">
+          ${itemImg(n)}<span class="nm">${esc(n)}</span><span class="size">${s}</span>
+          <span class="marks"><span class="m g ${gn ? 'on' : ''}">G${gn > 1 ? gn : ''}</span><span class="m d ${dn ? 'on' : ''}">D${dn > 1 ? dn : ''}</span></span></div>`; }).join('') + '</div>';
+  }).join('');
+  $('colGroups').innerHTML = html || '<div class="empty">No items match.</div>';
+  $('colGroups').querySelectorAll('.tile.hasG, .tile.hasD').forEach(t => t.onclick = () => {
+    $('histSearch').value = t.dataset.n; renderFilters(); $('histHeroFilter').value = wonOn; $('histTypeFilter').value = '';
+    showTab('history');
+  });
+}
+
+/* ---------- item stats ---------- */
+function uniq(arr) { return [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b)); }
+function renderFilters() {
+  renderPickers();
+}
+function renderItems() {
+  const hero = $('itemHeroFilter').value;
+  const runs = state.runs.filter(r => !hero || r.hero === hero);
+  const n = runs.length, counts = victoryCounts(runs), all = victoryCounts();
+  const gAll = victoryCounts(ofType(state.runs, 'Gold')), dAll = victoryCounts(ofType(state.runs, 'Diamond'));
+  const coll = m => ITEM_DB.filter(([nm]) => m.has(low(nm))).length;
+  $('summary').innerHTML = [
+    ['Gold victories', runs.filter(r => r.type === 'Gold').length], ['Diamond victories', runs.filter(r => r.type === 'Diamond').length],
+    ['Gold items (incl. Diamond)', coll(gAll)], ['Diamond items collected', coll(dAll)]
+  ].map(([k, v]) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
+
+  const q = low($('itemSearch').value.trim());
+  const rows = [...counts].map(([k, count]) => {
+    const d = DB.get(k);
+    const withIt = runs.filter(r => r.items.some(i => low(i.name) === k));
+    const name = d?.name || withIt[0].items.find(i => low(i.name) === k).name;
+    const byHero = new Map();
+    withIt.forEach(r => byHero.set(r.hero, (byHero.get(r.hero) || 0) + 1));
+    return { name, size: d?.size || '', group: d ? GROUP_LABEL(d.hero) : 'Not on list', count, share: count / n,
+      gold: withIt.filter(r => r.type === 'Gold').length, diamond: withIt.filter(r => r.type === 'Diamond').length,
+      topHero: [...byHero].sort((a, b) => b[1] - a[1])[0][0], last: withIt.map(r => r.date).sort().pop() };
+  }).filter(r => !q || low(r.name).includes(q));
+  const { key, dir } = itemSort;
+  rows.sort((a, b) => (typeof a[key] === 'string' ? a[key].localeCompare(b[key]) : a[key] - b[key]) * dir || b.count - a.count);
+  const cols = [['name', 'Item'], ['group', 'Type'], ['gold', 'Gold', 1], ['diamond', 'Diamond', 1], ['count', 'Total', 1], ['share', '% of victories', 1], ['topHero', 'Most won on'], ['last', 'Last won']];
+  if (!rows.length) { $('itemTable').innerHTML = `<tr><td class="empty">${n ? 'No items match.' : 'Log a victory to see item stats.'}</td></tr>`; return; }
+  $('itemTable').innerHTML = `<thead><tr>${cols.map(([k, l, num]) =>
+    `<th class="${num ? 'num' : ''}" data-k="${k}">${l}${itemSort.key === k ? (itemSort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map(m => `<tr><td>${itemImg(m.name)}${esc(m.name)} <span class="size">${m.size}</span></td><td class="muted">${esc(m.group)}</td>
+      <td class="num" style="color:var(--gold)">${m.gold || '–'}</td><td class="num" style="color:var(--diamond)">${m.diamond || '–'}</td>
+      <td class="num">${m.count}</td><td class="num">${Math.round(m.share * 100)}%</td><td style="white-space:nowrap">${heroImg(m.topHero)}${esc(m.topHero)}</td><td class="muted">${esc(m.last)}</td></tr>`).join('') + '</tbody>';
+  $('itemTable').querySelectorAll('th').forEach(th => th.onclick = () => {
+    const k = th.dataset.k;
+    itemSort = { key: k, dir: itemSort.key === k ? -itemSort.dir : (['name', 'group', 'topHero'].includes(k) ? 1 : -1) };
+    renderItems();
+  });
+}
+['itemSearch', 'itemHeroFilter'].forEach(id => $(id).addEventListener('input', renderItems));
+heroPicker('itemHeroPick', 'itemHeroFilter', 'All heroes', 'input');
+
+/* ---------- history ---------- */
+function renderHistory() {
+  const q = low($('histSearch').value.trim()), hero = $('histHeroFilter').value, ty = $('histTypeFilter').value;
+  const runs = state.runs.filter(r => (!hero || r.hero === hero) && (!ty || r.type === ty) &&
+    (!q || r.items.map(i => i.name).some(s => low(s || '').includes(q))))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  if (!runs.length) { $('histTable').innerHTML = `<tr><td class="empty">${state.runs.length ? 'No victories match.' : 'No victories logged yet.'}</td></tr>`; return; }
+  $('histTable').innerHTML = `<thead><tr><th>Date</th><th>Victory</th><th>Hero</th><th>Items</th><th></th></tr></thead><tbody>` +
+    runs.map(r => `<tr>
+      <td style="white-space:nowrap">${esc(r.date)}<div class="size">${esc(r.mode)}</div></td>
+      <td><span class="vt ${r.type}">${r.type}</span></td>
+      <td style="white-space:nowrap">${heroImg(r.hero)}${esc(r.hero)}</td>
+      <td><div class="chips" style="margin:0">${r.items.map(i => `<span class="chip">${itemImg(i.name)}${esc(i.name)}</span>`).join('')}</div></td>
+      <td style="white-space:nowrap"><button class="ghost small" data-e="${r.id}">Edit</button> <button class="danger small" data-d="${r.id}">Delete</button></td>
+    </tr>`).join('') + '</tbody>';
+  $('histTable').querySelectorAll('[data-e]').forEach(b => b.onclick = () => editRun(b.dataset.e));
+  $('histTable').querySelectorAll('[data-d]').forEach(b => b.onclick = () => deleteRun(b.dataset.d));
+}
+['histSearch', 'histHeroFilter', 'histTypeFilter'].forEach(id => $(id).addEventListener('input', renderHistory));
+heroPicker('histHeroPick', 'histHeroFilter', 'All heroes', 'input');
+
+/* ---------- data ---------- */
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('exportJson').onclick = () => download(`bazaar-victories-${today()}.json`, JSON.stringify(state, null, 2), 'application/json');
+$('exportCsv').onclick = () => {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [['date', 'victory', 'hero', 'mode', 'item'].join(',')];
+  for (const r of state.runs) for (const it of r.items) lines.push([r.date, r.type, r.hero, r.mode, it.name].map(q).join(','));
+  download(`bazaar-victories-${today()}.csv`, lines.join('\n'), 'text/csv');
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.runs)) throw 0;
+    const ids = new Set(state.runs.map(r => r.id));
+    const fresh = data.runs.filter(r => r && r.id && !ids.has(r.id) && Array.isArray(r.items));
+    fresh.forEach(r => { fixRun(r); r.updated = Date.now(); delete state.deleted[r.id]; });
+    state.runs.push(...fresh); save(); renderAll();
+    toast(`Imported ${fresh.length} new victor${fresh.length === 1 ? 'y' : 'ies'}`);
+  } catch { toast('That file is not a valid backup', true); }
+  e.target.value = '';
+};
+$('wipe').onclick = () => {
+  if (!confirm(`Delete all ${state.runs.length} victories? Export a backup first if unsure.`)) return;
+  if (!confirm('Really delete everything? This cannot be undone.')) return;
+  const now = Date.now();
+  state.runs.forEach(r => { state.deleted[r.id] = now; });
+  state.runs = []; save(); renderAll(); toast('All victories deleted');
+};
+$('dbCount').textContent = ITEM_DB.length.toLocaleString();
+
+function renderAll() { renderFilters(); renderCollection(); renderItems(); renderHistory(); }
+resetForm(); renderAll();
+</script>
+</body>
+</html>
