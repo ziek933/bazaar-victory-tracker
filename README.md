@@ -13,10 +13,6 @@ A free tracker for **The Bazaar**. Log every 10-win victory, see which items you
 
 Download the repo (**Code → Download ZIP**), unzip it and open `index.html`. Keep the `bazaar-images` folder next to it.
 
-## Support
-
-If the tracker helps you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/KOFI_NAME) ☕
-
 ## Credits
 
 Fan-made tool, not affiliated with or endorsed by Tempo Storm or The Bazaar. Game art, item names and hero portraits belong to their respective owners. Item art via BazaarPlanner and Mobalytics; hero portraits via Mobalytics.
